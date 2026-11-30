@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto Position & Risk Calculator</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#141a24; --panel2:#1b2330; --line:#263142;
+    --txt:#e6edf6; --muted:#8a99ad; --accent:#4f9dff; --green:#2ec27e; --red:#ff5d5d;
+    --yellow:#f5c451; --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5;font-size:15px;padding:0 0 60px}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 18px}
+  header{padding:30px 0 10px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-0.3px}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--muted);font-size:14px;max-width:680px}
+  .disclaimer{margin:16px 0 0;background:#2a1f12;border:1px solid #5a4322;color:#f0d9b0;
+    padding:10px 14px;border-radius:10px;font-size:13px}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);
+    margin:34px 0 14px;font-weight:600}
+  .grid{display:grid;gap:18px}
+  @media(min-width:760px){.cols2{grid-template-columns:1fr 1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h3{margin:0 0 4px;font-size:16px}
+  .card .hint{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:12px 0 5px}
+  input,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    padding:10px 12px;border-radius:9px;font-size:15px;font-family:var(--mono)}
+  input:focus,select:focus{outline:none;border-color:var(--accent)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .btn{margin-top:16px;width:100%;background:var(--accent);color:#06101f;border:none;
+    padding:11px;border-radius:9px;font-size:15px;font-weight:600;cursor:pointer}
+  .btn:hover{filter:brightness(1.08)}
+  .btn.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+  .out{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;display:none}
+  .out.show{display:block}
+  .kv{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;
+    border-bottom:1px dashed var(--line)}
+  .kv:last-child{border-bottom:none}
+  .kv .k{color:var(--muted);font-size:13px}
+  .kv .v{font-family:var(--mono);font-size:16px;font-weight:600}
+  .big .v{font-size:20px;color:var(--accent)}
+  .warn{color:var(--yellow);font-size:12.5px;margin-top:10px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:var(--panel2)}
+  td.mono{font-family:var(--mono)}
+  .up{color:var(--green)} .down{color:var(--red)}
+  .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+  .pill.high{background:#12301f;color:var(--green)}
+  .pill.med{background:#2e2912;color:var(--yellow)}
+  .pill.low{background:#301616;color:var(--red)}
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+  .status{color:var(--muted);font-size:13px;padding:14px;text-align:center}
+  .glossary dt{font-weight:600;margin-top:12px}
+  .glossary dd{margin:3px 0 0;color:var(--muted);font-size:13.5px}
+  code{background:var(--panel2);padding:1px 6px;border-radius:5px;font-family:var(--mono);font-size:12.5px}
+  footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:16px}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Crypto <span>Position &amp; Risk</span> Calculator</h1>
+    <p class="sub">Калькулятор размера позиции и риска. Использует подходы, которые реально применяют на трейдинг-десках: риск на сделку, таргетирование волатильности, критерий Келли и Value at Risk. Данные по монетам — живые, с CoinGecko.</p>
+    <div class="disclaimer">⚠️ Это учебный инструмент для расчётов, а не финансовая консультация и не сигнал к сделке. Все цифры вы задаёте сами. Торговля криптой сопряжена с высоким риском полной потери капитала.</div>
+  </header>
+
+  <h2>1 · Рынок и ликвидность</h2>
+  <div class="tablewrap">
+    <div id="status" class="status">Нажмите «Загрузить рынок», чтобы получить данные по топ-монетам.</div>
+    <table id="mkt" style="display:none">
+      <thead><tr>
+        <th>Монета</th><th>Цена, $</th><th>24ч %</th><th>Капитализация</th>
+        <th>Объём 24ч</th><th>Оборот*</th><th>Ликвидность</th>
+      </tr></thead>
+      <tbody id="mktBody"></tbody>
+    </table>
+  </div>
+  <button class="btn sec" id="loadBtn" style="max-width:260px;margin-top:14px">Загрузить рынок</button>
+  <p class="hint" style="margin-top:8px">*Оборот = объём за 24ч ÷ капитализация. Грубый прокси активности и ликвидности. Клик по строке подставит цену монеты в калькулятор и посчитает её волатильность.</p>
+
+  <h2>2 · Размер позиции</h2>
+  <div class="grid cols2">
+    <div class="card">
+      <h3>Риск на сделку (fixed risk)</h3>
+      <p class="hint">Базовый метод риск-менеджмента: вы рискуете фиксированным % депозита на сделку. Размер позиции считается от расстояния до стоп-лосса.</p>
+      <label>Депозит, $</label>
+      <input id="acc" type="number" value="10000">
+      <div class="row">
+        <div><label>Риск на сделку, %</label><input id="riskpct" type="number" value="1" step="0.1"></div>
+        <div><label>Монета</label><input id="coinName" type="text" value="—" readonly></div>
+      </div>
+      <div class="row">
+        <div><label>Цена входа, $</label><input id="entry" type="number" value="100"></div>
+        <div><label>Стоп-лосс, $</label><input id="stop" type="number" value="95"></div>
+      </div>
+      <button class="btn" id="calcBtn">Рассчитать позицию</button>
+      <div class="out" id="posOut"></div>
+    </div>
+
+    <div class="card">
+      <h3>Критерий Келли</h3>
+      <p class="hint">Формула оптимальной доли капитала при известной статистике стратегии. Хедж-фонды обычно берут «половину Келли» — полный Келли слишком агрессивен.</p>
+      <label>Винрейт (доля прибыльных сделок), %</label>
+      <input id="win" type="number" value="55" step="1">
+      <div class="row">
+        <div><label>Средний профит, $ / R</label><input id="avgW" type="number" value="2" step="0.1"></div>
+        <div><label>Средний убыток, $ / R</label><input id="avgL" type="number" value="1" step="0.1"></div>
+      </div>
+      <button class="btn" id="kellyBtn">Рассчитать Келли</button>
+      <div class="out" id="kellyOut"></div>
+    </div>
+  </div>
+
+  <h2>3 · Волатильность и риск позиции</h2>
+  <div class="card">
+    <h3>Value at Risk &amp; таргетирование волатильности</h3>
+    <p class="hint">Выберите монету в таблице выше — волатильность подтянется автоматически (по 30 дням истории). Можно ввести и вручную. VaR показывает ожидаемый максимальный дневной убыток с заданной вероятностью.</p>
+    <div class="row">
+      <div><label>Дневная волатильность σ, %</label><input id="vol" type="number" value="4" step="0.1"></div>
+      <div><label>Доверит. уровень VaR</label>
+        <select id="conf"><option value="1.645">95%</option><option value="2.326">99%</option></select>
+      </div>
+    </div>
+    <div class="row">
+      <div><label>Размер позиции (нотионал), $</label><input id="notional" type="number" value="10000"></div>
+      <div><label>Целевой риск по σ, % депозита</label><input id="targetRisk" type="number" value="1" step="0.1"></div>
+    </div>
+    <button class="btn" id="riskBtn">Рассчитать риск</button>
+    <div class="out" id="riskOut"></div>
+  </div>
+
+  <h2>4 · Что означают метрики</h2>
+  <div class="card">
+    <dl class="glossary">
+      <dt>Риск на сделку</dt>
+      <dd>Сколько денег вы теряете, если сработает стоп. Правило десков: 0.5–2% депозита на сделку, чтобы серия убытков не выбила из игры.</dd>
+      <dt>Волатильность (σ)</dt>
+      <dd>Стандартное отклонение дневной доходности. Чем выше, тем сильнее «болтает» цену. Годовая σ = дневная × √365.</dd>
+      <dt>Value at Risk (VaR)</dt>
+      <dd>Оценка убытка, который не будет превышен с заданной вероятностью за день. VaR 95% = <code>Нотионал × 1.645 × σ_дневная</code>. Параметрический метод, предполагает нормальное распределение — у крипты «хвосты» толще, так что реальные убытки бывают больше.</dd>
+      <dt>Таргетирование волатильности</dt>
+      <dd>Подход quant-фондов: размер позиции подбирается так, чтобы типичное дневное колебание (1σ) равнялось заданному риску. У волатильных монет позиция автоматически меньше.</dd>
+      <dt>Критерий Келли</dt>
+      <dd><code>f* = W − (1−W)/R</code>, где W — винрейт, R — отношение среднего профита к убытку. Даёт долю капитала, максимизирующую долгосрочный рост. На практике берут ½·f*.</dd>
+      <dt>Ликвидность / оборот</dt>
+      <dd>Насколько легко войти и выйти без проскальзывания. Здесь — прокси через объём и оборот. Настоящая ликвидность меряется глубиной стакана и спредом, которых в бесплатном API нет.</dd>
+    </dl>
+  </div>
+
+  <footer>
+    Источник данных: CoinGecko API (бесплатный, без ключа). Расчёты выполняются в вашем браузере, ничего не отправляется на сервер. Не является финансовой рекомендацией.
+  </footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = (n, d=2) => n===null||n===undefined||isNaN(n) ? "—"
+  : Number(n).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtBig = n => {
+  if(n>=1e9) return "$"+(n/1e9).toFixed(2)+"B";
+  if(n>=1e6) return "$"+(n/1e6).toFixed(1)+"M";
+  if(n>=1e3) return "$"+(n/1e3).toFixed(1)+"K";
+  return "$"+fmt(n);
+};
+const price = p => p>=1 ? fmt(p,2) : fmt(p,p>=0.01?4:8);
+
+// ---------- Рынок ----------
+$("loadBtn").onclick = async () => {
+  const st = $("status");
+  st.style.display="block"; $("mkt").style.display="none";
+  st.textContent = "Загружаю данные…";
+  try{
+    const url="https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=15&page=1&sparkline=false&price_change_percentage=24h";
+    const r = await fetch(url);
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const data = await r.json();
+    renderMarket(data);
+    st.style.display="none"; $("mkt").style.display="table";
+  }catch(e){
+    st.textContent = "Не удалось загрузить (возможно, лимит запросов CoinGecko — подождите минуту). Калькуляторы ниже работают и без данных. Ошибка: "+e.message;
+  }
+};
+
+function liqPill(turnover){
+  if(turnover>=0.15) return '<span class="pill high">высокая</span>';
+  if(turnover>=0.05) return '<span class="pill med">средняя</span>';
+  return '<span class="pill low">низкая</span>';
+}
+
+function renderMarket(data){
+  const tb = $("mktBody"); tb.innerHTML="";
+  data.forEach(c=>{
+    const turnover = c.market_cap ? c.total_volume/c.market_cap : 0;
+    const ch = c.price_change_percentage_24h ?? 0;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><strong>${c.symbol.toUpperCase()}</strong> <span style="color:var(--muted)">${c.name}</span></td>
+      <td class="mono">${price(c.current_price)}</td>
+      <td class="mono ${ch>=0?'up':'down'}">${ch>=0?'+':''}${fmt(ch,2)}%</td>
+      <td class="mono">${fmtBig(c.market_cap)}</td>
+      <td class="mono">${fmtBig(c.total_volume)}</td>
+      <td class="mono">${fmt(turnover*100,1)}%</td>
+      <td>${liqPill(turnover)}</td>`;
+    tr.onclick = ()=> selectCoin(c);
+    tb.appendChild(tr);
+  });
+}
+
+async function selectCoin(c){
+  $("coinName").value = c.symbol.toUpperCase();
+  $("entry").value = c.current_price;
+  $("stop").value  = +(c.current_price*0.95).toPrecision(6);
+  // волатильность по истории
+  $("vol").value = "…";
+  try{
+    const url=`https://api.coingecko.com/api/v3/coins/${c.id}/market_chart?vs_currency=usd&days=30&interval=daily`;
+    const r = await fetch(url); const d = await r.json();
+    const prices = d.prices.map(p=>p[1]);
+    const rets=[];
+    for(let i=1;i<prices.length;i++) rets.push(Math.log(prices[i]/prices[i-1]));
+    const mean = rets.reduce((a,b)=>a+b,0)/rets.length;
+    const variance = rets.reduce((a,b)=>a+(b-mean)**2,0)/(rets.length-1);
+    const sigma = Math.sqrt(variance)*100;
+    $("vol").value = sigma.toFixed(2);
+  }catch(e){ $("vol").value = "4"; }
+  $("coinName").scrollIntoView({behavior:"smooth",block:"center"});
+}
+
+// ---------- Позиция ----------
+$("calcBtn").onclick = () => {
+  const acc=+$("acc").value, rp=+$("riskpct").value/100, e=+$("entry").value, s=+$("stop").value;
+  const perUnit=Math.abs(e-s);
+  const out=$("posOut"); out.classList.add("show");
+  if(!acc||!e||!perUnit){ out.innerHTML='<p class="warn">Заполните депозит, вход и стоп (они должны отличаться).</p>'; return; }
+  const riskAmt=acc*rp;
+  const qty=riskAmt/perUnit;
+  const notional=qty*e;
+  const lev=notional/acc;
+  out.innerHTML=`
+    <div class="kv big"><span class="k">Размер позиции</span><span class="v">${fmt(qty,4)} ед.</span></div>
+    <div class="kv"><span class="k">Нотионал (объём), $</span><span class="v">${fmt(notional)}</span></div>
+    <div class="kv"><span class="k">Риск, если сработает стоп</span><span class="v down">−$${fmt(riskAmt)}</span></div>
+    <div class="kv"><span class="k">Ход до стопа</span><span class="v">${fmt(perUnit/e*100,2)}%</span></div>
+    <div class="kv"><span class="k">Нужное плечо</span><span class="v">${fmt(lev,2)}×</span></div>
+    ${lev>5?'<p class="warn">Плечо выше 5× — любой резкий вынос может ликвидировать позицию.</p>':''}`;
+  // прокинем нотионал в блок риска
+  $("notional").value=Math.round(notional);
+};
+
+// ---------- Келли ----------
+$("kellyBtn").onclick = () => {
+  const W=+$("win").value/100, w=+$("avgW").value, l=+$("avgL").value;
+  const out=$("kellyOut"); out.classList.add("show");
+  if(!l||W<=0){ out.innerHTML='<p class="warn">Проверьте винрейт и средний убыток.</p>'; return; }
+  const R=w/l;
+  const f=W-(1-W)/R;
+  const acc=+$("acc").value||0;
+  if(f<=0){
+    out.innerHTML=`<div class="kv big"><span class="k">Келли f*</span><span class="v down">${fmt(f*100,1)}%</span></div>
+    <p class="warn">Отрицательный результат: по этой статистике у стратегии нет математического преимущества. Ставить не стоит.</p>`;
+    return;
+  }
+  out.innerHTML=`
+    <div class="kv"><span class="k">Отношение профит/убыток R</span><span class="v">${fmt(R,2)}</span></div>
+    <div class="kv"><span class="k">Полный Келли f*</span><span class="v">${fmt(f*100,1)}%</span></div>
+    <div class="kv big"><span class="k">½ Келли (рекоменд.)</span><span class="v">${fmt(f*50,1)}%</span></div>
+    ${acc?`<div class="kv"><span class="k">½ Келли в деньгах</span><span class="v">$${fmt(acc*f*0.5)}</span></div>`:''}
+    <p class="warn">Полный Келли даёт максимальный рост, но и просадки до 50%+. Поэтому берут половину или четверть.</p>`;
+};
+
+// ---------- Риск / VaR ----------
+$("riskBtn").onclick = () => {
+  const sigma=+$("vol").value/100, z=+$("conf").value, N=+$("notional").value;
+  const acc=+$("acc").value||0, tr=+$("targetRisk").value/100;
+  const out=$("riskOut"); out.classList.add("show");
+  if(!sigma||!N){ out.innerHTML='<p class="warn">Нужны волатильность и размер позиции.</p>'; return; }
+  const var1=N*z*sigma;
+  const annual=sigma*Math.sqrt(365)*100;
+  const sizeTarget = acc&&tr ? (acc*tr)/sigma : null; // vol targeting: 1σ = targetRisk
+  out.innerHTML=`
+    <div class="kv"><span class="k">Годовая волатильность</span><span class="v">${fmt(annual,0)}%</span></div>
+    <div class="kv big"><span class="k">VaR за день (${$("conf").selectedOptions[0].text})</span><span class="v down">−$${fmt(var1)}</span></div>
+    <div class="kv"><span class="k">1σ дневное движение позиции</span><span class="v">±$${fmt(N*sigma)}</span></div>
+    ${sizeTarget?`<div class="kv"><span class="k">Размер по vol-таргету</span><span class="v">$${fmt(sizeTarget)}</span></div>`:''}
+    <p class="warn">VaR не показывает худший случай. В «чёрный лебедь» убыток может быть в разы больше.</p>`;
+};
+</script>
+</body>
+</html>
